@@ -286,8 +286,23 @@
   <!-- 設定 -->
   <div class="view" id="view-settings">
     <div class="settings-card">
+      <h3>🔗 スプレッドシートとリアルタイム同期</h3>
+      <p>Google Apps Script(GAS)のウェブアプリURLとトークンを設定すると、保存・削除のたびに自動でスプレッドシートへ反映され、アプリを開いたときにも最新データを取得します。設定方法はClaudeが送った手順書を参照してください。</p>
+      <div class="form-group">
+        <label>ウェブアプリURL</label>
+        <input type="text" id="gasUrl" placeholder="https://script.google.com/macros/s/xxxx/exec">
+      </div>
+      <div class="form-group">
+        <label>トークン</label>
+        <input type="text" id="gasToken" placeholder="手順書に記載のトークン">
+      </div>
+      <button class="btn-block secondary" id="saveSyncBtn">接続設定を保存</button>
+      <button class="btn-block" id="syncNowBtn" style="margin-top:8px;">🔄 今すぐ同期</button>
+      <p id="lastSyncText" style="margin-top:10px;">最終同期: -</p>
+    </div>
+    <div class="settings-card">
       <h3>📤 データをCSVで書き出す</h3>
-      <p>スプレッドシートに反映してもらう場合は、この書き出したCSVファイルをClaudeとのチャットに送ってください。</p>
+      <p>上の同期設定をしていなくても、この書き出したCSVファイルをClaudeとのチャットに送っていただければ手動でスプレッドシートに反映できます(バックアップ用途にも便利です)。</p>
       <button class="btn-block" id="exportBtn">CSVを書き出す</button>
     </div>
     <div class="settings-card">
@@ -338,6 +353,106 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   }
   let deals = loadData();
+
+  /* ---------- Sync (Google Apps Script) ---------- */
+  const SYNC_KEY = "salonVisitManager_syncConfig";
+  function getSyncConfig(){
+    try{ return JSON.parse(localStorage.getItem(SYNC_KEY)) || {url:'',token:''}; }
+    catch(e){ return {url:'',token:''}; }
+  }
+  function saveSyncConfig(cfg){ localStorage.setItem(SYNC_KEY, JSON.stringify(cfg)); }
+
+  function normalizeRemoteDeal(r){
+    return {
+      id:r.id, salon_name:r.salon_name||'', contact_person:r.contact_person||'',
+      contact_info:r.contact_info||'', proposal_content:r.proposal_content||'',
+      status:r.status||'提案中', priority:r.priority||'中',
+      visit_date:r.visit_date||'', deadline:r.deadline||'', reminder_date:r.reminder_date||'',
+      notes:r.notes||'', created_at:r.created_at||'', updated_at:r.updated_at||''
+    };
+  }
+
+  async function pullAndMerge(silent){
+    const cfg = getSyncConfig();
+    if(!cfg.url) return {ok:false, error:'not configured'};
+    try{
+      const res = await fetch(cfg.url + '?action=list&token=' + encodeURIComponent(cfg.token));
+      const json = await res.json();
+      if(!json.ok) throw new Error(json.error||'unknown error');
+      const remoteList = json.data || [];
+      const localMap = {};
+      deals.forEach(d=>{ localMap[d.id]=d; });
+      remoteList.forEach(r=>{
+        const local = localMap[r.id];
+        if(!local){
+          deals.push(normalizeRemoteDeal(r));
+        } else if((r.updated_at||'') > (local.updated_at||'')){
+          Object.assign(local, normalizeRemoteDeal(r));
+        }
+      });
+      saveData(deals);
+      return {ok:true, count: remoteList.length};
+    }catch(err){
+      if(!silent) toast('同期(取得)に失敗しました');
+      return {ok:false, error:String(err)};
+    }
+  }
+
+  async function pushAll(silent){
+    const cfg = getSyncConfig();
+    if(!cfg.url) return {ok:false};
+    try{
+      const res = await fetch(cfg.url, {
+        method:'POST',
+        headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body: JSON.stringify({action:'bulkUpsert', token:cfg.token, deals:deals})
+      });
+      const json = await res.json();
+      if(!json.ok) throw new Error(json.error||'unknown error');
+      return {ok:true};
+    }catch(err){
+      if(!silent) toast('同期(送信)に失敗しました');
+      return {ok:false, error:String(err)};
+    }
+  }
+
+  function pushOne(deal){
+    const cfg = getSyncConfig();
+    if(!cfg.url) return;
+    fetch(cfg.url, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'upsert', token:cfg.token, deal:deal})
+    }).catch(()=>{ /* オフライン等は無視。次回「今すぐ同期」で反映されます */ });
+  }
+
+  function pushDelete(id){
+    const cfg = getSyncConfig();
+    if(!cfg.url) return;
+    fetch(cfg.url, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({action:'delete', token:cfg.token, id:id})
+    }).catch(()=>{});
+  }
+
+  async function fullSync(){
+    const cfg = getSyncConfig();
+    if(!cfg.url){ toast('先にウェブアプリURLとトークンを保存してください'); return; }
+    toast('同期中...');
+    const pullRes = await pullAndMerge(true);
+    const pushRes = await pushAll(true);
+    renderCurrentView();
+    if(document.getElementById('view-settings').classList.contains('active')) renderSettings();
+    const lastSyncEl = document.getElementById('lastSyncText');
+    if(pullRes.ok && pushRes.ok){
+      lastSyncEl.textContent = '最終同期: ' + new Date().toLocaleString('ja-JP');
+      toast('同期が完了しました');
+    } else {
+      lastSyncEl.textContent = '最終同期: 失敗しました(URL・トークン・通信環境を確認してください)';
+      toast('同期に失敗しました');
+    }
+  }
 
   function todayStr(){
     const d = new Date();
@@ -431,7 +546,7 @@
       btn.addEventListener('click', e=>{
         const id = e.target.closest('.card').dataset.id;
         const d = deals.find(x=>x.id===id);
-        if(d){ d.status='成約'; d.updated_at=new Date().toISOString(); saveData(deals); toast('成約に更新しました'); renderCurrentView(); }
+        if(d){ d.status='成約'; d.updated_at=new Date().toISOString(); saveData(deals); toast('成約に更新しました'); pushOne(d); renderCurrentView(); }
       });
     });
   }
@@ -591,6 +706,7 @@
     if(!salon){ toast('サロン名を入力してください'); return; }
     if(!proposal){ toast('提案内容を入力してください'); return; }
     const now = new Date().toISOString();
+    let savedDeal;
     if(editingId){
       const d = deals.find(x=>x.id===editingId);
       Object.assign(d, {
@@ -606,8 +722,9 @@
         notes:document.getElementById('f_notes').value.trim(),
         updated_at:now
       });
+      savedDeal = d;
     } else {
-      deals.push({
+      const newDeal = {
         id:uid(),
         salon_name:salon,
         contact_person:document.getElementById('f_contact_person').value.trim(),
@@ -621,10 +738,13 @@
         notes:document.getElementById('f_notes').value.trim(),
         created_at:now,
         updated_at:now
-      });
+      };
+      deals.push(newDeal);
+      savedDeal = newDeal;
     }
     saveData(deals);
     toast('保存しました');
+    pushOne(savedDeal);
     resetForm();
     showView('home');
   });
@@ -635,9 +755,11 @@
   document.getElementById('deleteBtn').addEventListener('click', ()=>{
     if(!editingId) return;
     if(confirm('この案件を削除しますか？')){
-      deals = deals.filter(x=>x.id!==editingId);
+      const idToDelete = editingId;
+      deals = deals.filter(x=>x.id!==idToDelete);
       saveData(deals);
       toast('削除しました');
+      pushDelete(idToDelete);
       resetForm();
       showView('list');
     }
@@ -748,12 +870,29 @@
     const active = deals.filter(d=>d.status!=='成約' && d.status!=='見送り').length;
     document.getElementById('statsText').textContent =
       `全${deals.length}件（対応中 ${active}件 / 成約 ${deals.filter(d=>d.status==='成約').length}件 / 見送り ${deals.filter(d=>d.status==='見送り').length}件）`;
+    const cfg = getSyncConfig();
+    document.getElementById('gasUrl').value = cfg.url || '';
+    document.getElementById('gasToken').value = cfg.token || '';
   }
+
+  document.getElementById('saveSyncBtn').addEventListener('click', ()=>{
+    const url = document.getElementById('gasUrl').value.trim();
+    const token = document.getElementById('gasToken').value.trim();
+    saveSyncConfig({url, token});
+    toast('接続設定を保存しました');
+  });
+  document.getElementById('syncNowBtn').addEventListener('click', fullSync);
 
   /* ---------- init ---------- */
   document.getElementById('navAdd').addEventListener('click', ()=>{ resetForm(); });
   resetForm();
   showView('home');
+  (function initialSync(){
+    const cfg = getSyncConfig();
+    if(cfg.url){
+      pullAndMerge(true).then(()=>{ renderCurrentView(); });
+    }
+  })();
 })();
 </script>
 </body>
