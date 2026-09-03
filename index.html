@@ -6,14 +6,14 @@
 <title>サロン訪問管理</title>
 <style>
   :root{
-    --accent:#c2647b;
-    --accent-dark:#a44e63;
-    --accent-light:#f7e3e8;
-    --bg:#faf7f5;
+    --accent:#1c1c1c;
+    --accent-dark:#8a6a1f;
+    --accent-light:#f5ecd3;
+    --bg:#faf8f3;
     --card:#ffffff;
-    --text:#2b2422;
-    --text-sub:#7a6d68;
-    --border:#ece3df;
+    --text:#211d17;
+    --text-sub:#7a7266;
+    --border:#e8e2d5;
     --red:#c0392b;
     --red-bg:#fdecea;
     --orange:#b8720a;
@@ -24,6 +24,8 @@
     --green-bg:#e7f4ec;
     --gray:#8b8b8b;
     --gray-bg:#f0eeed;
+    --task:#4a6fa5;
+    --task-bg:#e8eef7;
     --shadow:0 2px 8px rgba(0,0,0,0.06);
     --radius:14px;
   }
@@ -38,10 +40,11 @@
   }
   header.topbar{
     position:sticky; top:0; z-index:20;
-    background:linear-gradient(135deg,var(--accent),var(--accent-dark));
+    background:linear-gradient(135deg,#0d0d0d,var(--accent-dark));
     color:#fff;
     padding:16px 18px 14px;
     box-shadow:var(--shadow);
+    border-bottom:2px solid var(--accent-dark);
   }
   header.topbar h1{
     margin:0; font-size:18px; font-weight:700; letter-spacing:.02em;
@@ -81,6 +84,12 @@
   .badge.status-検討中{background:var(--orange-bg); color:var(--orange);}
   .badge.status-成約{background:var(--green-bg); color:var(--green);}
   .badge.status-見送り{background:var(--gray-bg); color:var(--gray);}
+  .badge.status-未完了{background:var(--task-bg); color:var(--task);}
+  .badge.status-完了{background:var(--gray-bg); color:var(--gray);}
+  .card.is-task{border-left-color:var(--task);}
+  .card.is-task.level-overdue{border-left-color:var(--red);}
+  .card.is-task.level-today{border-left-color:var(--orange);}
+  .card.is-task.level-soon{border-left-color:var(--yellow);}
 
   .prio{font-size:10px; font-weight:700; border-radius:6px; padding:2px 6px; margin-left:6px;}
   .prio.高{background:var(--red-bg); color:var(--red);}
@@ -128,9 +137,9 @@
   }
   .seg button.active{background:var(--accent); color:#fff; border-color:var(--accent);}
   .save-bar{position:sticky; bottom:70px; padding-top:6px;}
-  .btn-block{width:100%; padding:14px; border-radius:12px; border:none; background:var(--accent); color:#fff; font-size:15px; font-weight:700;}
+  .btn-block{width:100%; padding:14px; border-radius:12px; border:1px solid var(--accent-dark); background:var(--accent); color:#fff; font-size:15px; font-weight:700;}
   .btn-block.secondary{background:#fff; border:1px solid var(--border); color:var(--text); margin-top:8px;}
-  .btn-block.danger{background:var(--red-bg); color:var(--red); margin-top:8px;}
+  .btn-block.danger{background:var(--red-bg); color:var(--red); margin-top:8px; border:1px solid var(--red-bg);}
 
   /* --- Salon grouping --- */
   .salon-group{margin-bottom:14px;}
@@ -140,6 +149,25 @@
   }
   .salon-group .card{border-radius:0; margin-bottom:0; border-top:1px solid var(--border);}
   .salon-group .card:last-child{border-radius:0 0 10px 10px;}
+
+  .staff-group{margin-bottom:20px;}
+  .staff-group-head{
+    font-weight:700; font-size:15px; color:var(--accent-dark);
+    display:flex; justify-content:space-between; align-items:center; margin:0 2px 8px;
+  }
+  .staff-subhead{font-size:12px; font-weight:700; color:var(--text-sub); margin:10px 2px 6px;}
+  .staff-chip{
+    display:inline-block; background:var(--accent-light); color:var(--accent-dark); font-size:12px;
+    font-weight:600; padding:4px 10px; border-radius:20px; margin:0 6px 6px 0;
+  }
+  .staff-list-item{
+    display:flex; justify-content:space-between; align-items:center; padding:10px 12px;
+    border:1px solid var(--border); border-radius:10px; margin-bottom:8px; font-size:14px;
+  }
+  .staff-list-item button{background:none; border:none; color:var(--red); font-size:12px; font-weight:600;}
+  .inline-add{display:flex; gap:8px; margin-bottom:10px;}
+  .inline-add input{flex:1;}
+  .inline-add button{flex:none; padding:0 16px; border-radius:10px; border:none; background:var(--accent); color:#fff; font-weight:700;}
 
   /* --- Nav --- */
   nav.bottom-nav{
@@ -203,6 +231,43 @@
 
     <h2 class="section-title">🟡 3日以内に期限</h2>
     <div id="listSoon"></div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin:18px 4px 8px;">
+      <h2 class="section-title" style="margin:0;">📝 タスク</h2>
+      <button id="quickAddTaskBtn" style="font-size:12px; font-weight:700; padding:7px 14px; border-radius:20px; border:1px solid var(--accent-dark); background:var(--accent); color:#fff;">＋タスク追加</button>
+    </div>
+    <h3 class="staff-subhead" style="margin:4px 4px 6px;">今日のタスク</h3>
+    <div id="listTasksToday"></div>
+    <h3 class="staff-subhead" style="margin:14px 4px 6px;">明日のタスク</h3>
+    <div id="listTasksTomorrow"></div>
+  </div>
+
+  <!-- タスク簡易追加モーダル -->
+  <div class="modal-overlay" id="taskModalOverlay">
+    <div class="modal-sheet" style="position:relative;">
+      <button class="close-x" id="taskModalClose">✕</button>
+      <h2>タスクを追加</h2>
+      <div class="form-group">
+        <label>タスク内容 *</label>
+        <textarea id="qt_content" placeholder="例）〇〇サロンにサンプルを郵送する"></textarea>
+      </div>
+      <div class="form-group">
+        <label>関連サロン<span class="hint">任意</span></label>
+        <input type="text" id="qt_salon" list="salonNameList2" placeholder="例）〇〇ヘアサロン 渋谷店">
+        <datalist id="salonNameList2"></datalist>
+      </div>
+      <div class="form-group">
+        <label>担当営業</label>
+        <select id="qt_assigned_staff">
+          <option value="">未設定</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>期限</label>
+        <input type="date" id="qt_due_date">
+      </div>
+      <button class="btn-block" id="qt_saveBtn">保存する</button>
+    </div>
   </div>
 
   <!-- 一覧 -->
@@ -220,54 +285,62 @@
 
   <!-- 追加/編集 -->
   <div class="view" id="view-form">
-    <div class="form-group">
-      <label>サロン名 *</label>
-      <input type="text" id="f_salon" placeholder="例）〇〇ヘアサロン 渋谷店">
-    </div>
-    <div class="form-group">
-      <label>担当者名</label>
-      <input type="text" id="f_contact_person" placeholder="例）店長 山田様">
-    </div>
-    <div class="form-group">
-      <label>連絡先<span class="hint">電話・メールなど</span></label>
-      <input type="text" id="f_contact_info" placeholder="例）03-0000-0000 / yamada@example.com">
-    </div>
-    <div class="form-group">
-      <label>提案内容 *</label>
-      <textarea id="f_proposal" placeholder="紹介した商品・キャンペーン・提案した悩みの解決策など"></textarea>
-    </div>
-    <div class="form-group">
-      <label>訪問日</label>
-      <input type="date" id="f_visit_date">
-    </div>
-    <div class="form-group">
-      <label>期限<span class="hint">サロンからの回答/対応期限</span></label>
-      <input type="date" id="f_deadline">
-    </div>
-    <div class="form-group">
-      <label>リマインド日<span class="hint">未入力なら期限の3日前を自動設定</span></label>
-      <input type="date" id="f_reminder_date">
-    </div>
-    <div class="form-group">
-      <label>ステータス</label>
-      <div class="seg" id="statusSeg">
-        <button data-val="提案中" class="active">提案中</button>
-        <button data-val="検討中">検討中</button>
-        <button data-val="成約">成約</button>
-        <button data-val="見送り">見送り</button>
+    <div id="dealFields">
+      <div class="form-group">
+        <label>サロン名 *</label>
+        <input type="text" id="f_salon" placeholder="例）〇〇ヘアサロン 渋谷店">
       </div>
-    </div>
-    <div class="form-group">
-      <label>優先度</label>
-      <div class="seg" id="prioSeg">
-        <button data-val="高">高</button>
-        <button data-val="中" class="active">中</button>
-        <button data-val="低">低</button>
+      <div class="form-group">
+        <label>担当営業<span class="hint">自社スタッフ。「⚙️設定」で登録できます</span></label>
+        <select id="f_assigned_staff">
+          <option value="">未設定</option>
+        </select>
       </div>
-    </div>
-    <div class="form-group">
-      <label>メモ</label>
-      <textarea id="f_notes" placeholder="サロンの悩み・雑談メモなど自由に"></textarea>
+      <div class="form-group">
+        <label>担当者名<span class="hint">サロン側の窓口</span></label>
+        <input type="text" id="f_contact_person" placeholder="例）店長 山田様">
+      </div>
+      <div class="form-group">
+        <label>連絡先<span class="hint">電話・メールなど</span></label>
+        <input type="text" id="f_contact_info" placeholder="例）03-0000-0000 / yamada@example.com">
+      </div>
+      <div class="form-group">
+        <label>提案内容 *</label>
+        <textarea id="f_proposal" placeholder="紹介した商品・キャンペーン・提案した悩みの解決策など"></textarea>
+      </div>
+      <div class="form-group">
+        <label>訪問日</label>
+        <input type="date" id="f_visit_date">
+      </div>
+      <div class="form-group">
+        <label>期限<span class="hint">サロンからの回答/対応期限</span></label>
+        <input type="date" id="f_deadline">
+      </div>
+      <div class="form-group">
+        <label>リマインド日<span class="hint">未入力なら期限の3日前を自動設定</span></label>
+        <input type="date" id="f_reminder_date">
+      </div>
+      <div class="form-group">
+        <label>ステータス</label>
+        <div class="seg" id="statusSeg">
+          <button data-val="提案中" class="active">提案中</button>
+          <button data-val="検討中">検討中</button>
+          <button data-val="成約">成約</button>
+          <button data-val="見送り">見送り</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>優先度</label>
+        <div class="seg" id="prioSeg">
+          <button data-val="高">高</button>
+          <button data-val="中" class="active">中</button>
+          <button data-val="低">低</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>メモ</label>
+        <textarea id="f_notes" placeholder="サロンの悩み・雑談メモなど自由に"></textarea>
+      </div>
     </div>
 
     <div class="save-bar">
@@ -277,14 +350,40 @@
     </div>
   </div>
 
-  <!-- サロン別 -->
+  <!-- サロン別/担当者別 -->
   <div class="view" id="view-salon">
+    <div class="seg" id="groupModeSeg" style="margin-bottom:10px;">
+      <button data-val="salon" class="active">🏪 サロン別</button>
+      <button data-val="staff" id="staffModeBtn">🧑‍💼 担当者別(全員)</button>
+    </div>
     <input type="text" class="search-box" id="salonSearchBox" placeholder="サロン名で検索">
     <div id="listBySalon"></div>
+    <div id="listByStaff" style="display:none;"></div>
   </div>
 
   <!-- 設定 -->
   <div class="view" id="view-settings">
+    <div class="settings-card">
+      <h3>👤 あなたの設定</h3>
+      <p>ご自身の名前を選んでください。通常は自分が担当営業になっている案件(と、まだ誰も割り当てられていない案件)だけが表示されます。「上司モード」をONにすると、全員分のデータが見られるようになります。</p>
+      <div class="form-group">
+        <label>自分の名前</label>
+        <select id="myNameSelect">
+          <option value="">未設定</option>
+        </select>
+      </div>
+      <div class="form-group" style="display:flex; align-items:center; gap:10px;">
+        <input type="checkbox" id="isBossCheckbox" style="width:18px; height:18px; margin:0;">
+        <label style="margin:0;">上司モード(全員のデータを見る)</label>
+      </div>
+      <button class="btn-block secondary" id="saveProfileBtn">この設定を保存</button>
+    </div>
+    <div class="settings-card">
+      <h3>🧪 デモデータ</h3>
+      <p>使用イメージをつかむための、サンプルの案件・タスク・担当営業データを追加できます。実際のデータとは別管理なので、いつでも「デモデータを削除」でまとめて消せます。</p>
+      <button class="btn-block secondary" id="addDemoBtn">デモデータを追加</button>
+      <button class="btn-block danger" id="removeDemoBtn" style="margin-top:8px;">デモデータを削除</button>
+    </div>
     <div class="settings-card">
       <h3>🔗 スプレッドシートとリアルタイム同期</h3>
       <p>Google Apps Script(GAS)のウェブアプリURLとトークンを設定すると、保存・削除のたびに自動でスプレッドシートへ反映され、アプリを開いたときにも最新データを取得します。設定方法はClaudeが送った手順書を参照してください。</p>
@@ -299,6 +398,15 @@
       <button class="btn-block secondary" id="saveSyncBtn">接続設定を保存</button>
       <button class="btn-block" id="syncNowBtn" style="margin-top:8px;">🔄 今すぐ同期</button>
       <p id="lastSyncText" style="margin-top:10px;">最終同期: -</p>
+    </div>
+    <div class="settings-card">
+      <h3>🧑‍💼 担当営業(スタッフ)を管理</h3>
+      <p>ここで登録した名前が、案件・タスクの「担当営業」欄と「担当者別」表示の選択肢になります。</p>
+      <div class="inline-add">
+        <input type="text" id="staffNameInput" placeholder="例）山田 太郎">
+        <button id="addStaffBtn">追加</button>
+      </div>
+      <div id="staffListArea"></div>
     </div>
     <div class="settings-card">
       <h3>📤 データをCSVで書き出す</h3>
@@ -317,7 +425,7 @@
     </div>
     <div class="settings-card">
       <h3>⚠️ 全データ削除</h3>
-      <p>この端末に保存されている案件データをすべて削除します。元に戻せません。</p>
+      <p>この端末に保存されている案件・タスクのデータをすべて削除します（担当営業リストは残ります）。元に戻せません。</p>
       <button class="btn-block danger" id="clearAllBtn">全データを削除する</button>
     </div>
   </div>
@@ -354,6 +462,73 @@
   }
   let deals = loadData();
 
+  /* ---------- Staff list ---------- */
+  const STAFF_KEY = "salonVisitManager_staffList";
+  function loadStaffList(){
+    try{ const raw = localStorage.getItem(STAFF_KEY); return raw ? JSON.parse(raw) : []; }
+    catch(e){ return []; }
+  }
+  function saveStaffList(list){ localStorage.setItem(STAFF_KEY, JSON.stringify(list)); }
+  let staffList = loadStaffList();
+
+  function populateStaffSelects(){
+    const selects = [document.getElementById('f_assigned_staff'), document.getElementById('qt_assigned_staff'), document.getElementById('myNameSelect')];
+    selects.forEach(sel=>{
+      if(!sel) return;
+      const current = sel.value;
+      sel.innerHTML = '<option value="">未設定</option>' +
+        staffList.map(name=>`<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join('');
+      sel.value = staffList.includes(current) ? current : '';
+    });
+  }
+
+  /* ---------- My profile (誰として見るか) ---------- */
+  const PROFILE_KEY = "salonVisitManager_myProfile";
+  function getMyProfile(){
+    try{ return Object.assign({myName:'', isBoss:false}, JSON.parse(localStorage.getItem(PROFILE_KEY))); }
+    catch(e){ return {myName:'', isBoss:false}; }
+  }
+  function saveMyProfile(p){ localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); }
+  let myProfile = getMyProfile();
+
+  function visibleDeals(){
+    if(myProfile.isBoss || !myProfile.myName) return deals;
+    return deals.filter(d=> !d.assigned_staff || d.assigned_staff===myProfile.myName);
+  }
+
+  function applyProfileUI(){
+    const staffBtn = document.getElementById('staffModeBtn');
+    if(myProfile.isBoss){
+      staffBtn.style.display = '';
+    } else {
+      staffBtn.style.display = 'none';
+      if(currentGroupMode==='staff'){
+        currentGroupMode = 'salon';
+        document.querySelectorAll('#groupModeSeg button').forEach(b=>b.classList.toggle('active', b.dataset.val==='salon'));
+        document.getElementById('listBySalon').style.display = '';
+        document.getElementById('listByStaff').style.display = 'none';
+      }
+    }
+  }
+
+  /* ---------- Tasks ---------- */
+  const TASKS_KEY = "salonVisitManager_tasks";
+  function loadTasks(){
+    try{ const raw = localStorage.getItem(TASKS_KEY); return raw ? JSON.parse(raw) : []; }
+    catch(e){ return []; }
+  }
+  function saveTasks(data){ localStorage.setItem(TASKS_KEY, JSON.stringify(data)); }
+  let tasks = loadTasks();
+
+  function populateSalonDatalist(){
+    const names = Array.from(new Set(deals.map(d=>d.salon_name).filter(Boolean))).sort();
+    const html = names.map(n=>`<option value="${escapeHTML(n)}"></option>`).join('');
+    ['salonNameList','salonNameList2'].forEach(id=>{
+      const dl = document.getElementById(id);
+      if(dl) dl.innerHTML = html;
+    });
+  }
+
   /* ---------- Sync (Google Apps Script) ---------- */
   const SYNC_KEY = "salonVisitManager_syncConfig";
   function getSyncConfig(){
@@ -364,7 +539,8 @@
 
   function normalizeRemoteDeal(r){
     return {
-      id:r.id, salon_name:r.salon_name||'', contact_person:r.contact_person||'',
+      id:r.id, salon_name:r.salon_name||'', assigned_staff:r.assigned_staff||'',
+      contact_person:r.contact_person||'',
       contact_info:r.contact_info||'', proposal_content:r.proposal_content||'',
       status:r.status||'提案中', priority:r.priority||'中',
       visit_date:r.visit_date||'', deadline:r.deadline||'', reminder_date:r.reminder_date||'',
@@ -487,7 +663,8 @@
     });
     if(name==='home') renderHome();
     if(name==='list') renderList();
-    if(name==='salon') renderSalonView();
+    if(name==='salon') { currentGroupMode==='staff' ? renderStaffView() : renderSalonView(); }
+    if(name==='form') { populateStaffSelects(); populateSalonDatalist(); }
     if(name==='settings') renderSettings();
   }
   document.querySelectorAll('nav.bottom-nav button').forEach(b=>{
@@ -524,7 +701,8 @@
       <div class="proposal-text">${escapeHTML(d.proposal_content||'')}</div>
       <div class="meta-row">
         <b>訪問日</b> ${fmtDate(d.visit_date)}　<b>期限</b> ${fmtDate(d.deadline)}　<b>リマインド</b> ${fmtDate(d.reminder_date)}
-        ${d.contact_person ? `<br><b>担当</b> ${escapeHTML(d.contact_person)}` : ''}
+        ${d.assigned_staff ? `<br><b>担当営業</b> ${escapeHTML(d.assigned_staff)}` : ''}
+        ${d.contact_person ? `<br><b>サロン担当</b> ${escapeHTML(d.contact_person)}` : ''}
       </div>
       <div class="card-actions">
         <button class="edit-btn primary">編集</button>
@@ -532,6 +710,83 @@
       </div>
     </div>`;
   }
+
+  function levelForTask(t){
+    if(t.status==='完了') return 'done';
+    const dd = daysDiff(t.due_date);
+    if(dd===null) return 'ok';
+    if(dd<0) return 'overdue';
+    if(dd===0) return 'today';
+    if(dd<=3) return 'soon';
+    return 'ok';
+  }
+  function taskCardHTML(t){
+    const level = levelForTask(t);
+    return `
+    <div class="card is-task level-${level}" data-id="${t.id}">
+      <div class="card-top">
+        <div>
+          <span class="salon-name">📝 ${escapeHTML(t.content||'(内容未入力)')}</span>
+        </div>
+        <span class="badge status-${t.status}">${t.status}</span>
+      </div>
+      <div class="meta-row">
+        ${t.salon_name ? `<b>関連サロン</b> ${escapeHTML(t.salon_name)}<br>` : ''}
+        ${t.assigned_staff ? `<b>担当営業</b> ${escapeHTML(t.assigned_staff)}<br>` : ''}
+      </div>
+      <div class="form-group" style="margin:8px 0 0;">
+        <label style="margin-bottom:4px;">期限</label>
+        <input type="date" class="task-date-input" value="${t.due_date||''}">
+      </div>
+      <div class="card-actions">
+        <button class="task-save-btn primary">保存</button>
+        <button class="task-done-btn done">${t.status==='完了' ? '未完了に戻す' : '完了にする'}</button>
+        <button class="task-delete-btn" style="background:var(--red-bg); color:var(--red); border-color:var(--red-bg);">削除</button>
+      </div>
+    </div>`;
+  }
+  function attachTaskCardEvents(container){
+    container.querySelectorAll('.task-save-btn').forEach(btn=>{
+      btn.addEventListener('click', e=>{
+        const card = e.target.closest('.card');
+        const id = card.dataset.id;
+        const dateInput = card.querySelector('.task-date-input');
+        const t = tasks.find(x=>x.id===id);
+        if(t){
+          t.due_date = dateInput.value;
+          t.updated_at = new Date().toISOString();
+          saveTasks(tasks);
+          toast('期限を保存しました');
+          renderCurrentView();
+        }
+      });
+    });
+    container.querySelectorAll('.task-done-btn').forEach(btn=>{
+      btn.addEventListener('click', e=>{
+        const id = e.target.closest('.card').dataset.id;
+        const t = tasks.find(x=>x.id===id);
+        if(t){
+          t.status = t.status==='完了' ? '未完了' : '完了';
+          t.updated_at = new Date().toISOString();
+          saveTasks(tasks);
+          toast(t.status==='完了' ? '完了にしました' : '未完了に戻しました');
+          renderCurrentView();
+        }
+      });
+    });
+    container.querySelectorAll('.task-delete-btn').forEach(btn=>{
+      btn.addEventListener('click', e=>{
+        const id = e.target.closest('.card').dataset.id;
+        if(confirm('このタスクを削除しますか？')){
+          tasks = tasks.filter(x=>x.id!==id);
+          saveTasks(tasks);
+          toast('削除しました');
+          renderCurrentView();
+        }
+      });
+    });
+  }
+
   function escapeHTML(s){
     return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
@@ -557,7 +812,7 @@
 
   /* ---------- Home ---------- */
   function renderHome(){
-    const activeDeals = deals.filter(d=>d.status!=='成約' && d.status!=='見送り');
+    const activeDeals = visibleDeals().filter(d=>d.status!=='成約' && d.status!=='見送り');
     const overdue = activeDeals.filter(d=>daysDiff(d.deadline)!==null && daysDiff(d.deadline)<0)
       .sort((a,b)=>(a.deadline||'').localeCompare(b.deadline||''));
     const today = activeDeals.filter(d=>{
@@ -581,7 +836,54 @@
     fill('listOverdue', overdue, '期限超過の案件はありません');
     fill('listToday', today, '今日リマインドすべき案件はありません');
     fill('listSoon', soon, '3日以内に期限が来る案件はありません');
+
+    const todayTasks = tasks.filter(t=>t.status!=='完了' && daysDiff(t.due_date)===0);
+    const tomorrowTasks = tasks.filter(t=>t.status!=='完了' && daysDiff(t.due_date)===1);
+    const todayEl = document.getElementById('listTasksToday');
+    const tomorrowEl = document.getElementById('listTasksTomorrow');
+    todayEl.innerHTML = todayTasks.length ? todayTasks.map(taskCardHTML).join('') : `<div class="empty-state">今日のタスクはありません</div>`;
+    tomorrowEl.innerHTML = tomorrowTasks.length ? tomorrowTasks.map(taskCardHTML).join('') : `<div class="empty-state">明日のタスクはありません</div>`;
+    attachTaskCardEvents(todayEl);
+    attachTaskCardEvents(tomorrowEl);
   }
+
+  /* ---------- Quick add task (from Home) ---------- */
+  function openTaskModal(){
+    document.getElementById('qt_content').value='';
+    document.getElementById('qt_salon').value='';
+    document.getElementById('qt_assigned_staff').value = myProfile.myName || '';
+    document.getElementById('qt_due_date').value='';
+    populateStaffSelects();
+    populateSalonDatalist();
+    document.getElementById('taskModalOverlay').classList.add('active');
+  }
+  function closeTaskModal(){
+    document.getElementById('taskModalOverlay').classList.remove('active');
+  }
+  document.getElementById('quickAddTaskBtn').addEventListener('click', openTaskModal);
+  document.getElementById('taskModalClose').addEventListener('click', closeTaskModal);
+  document.getElementById('taskModalOverlay').addEventListener('click', e=>{
+    if(e.target.id==='taskModalOverlay') closeTaskModal();
+  });
+  document.getElementById('qt_saveBtn').addEventListener('click', ()=>{
+    const content = document.getElementById('qt_content').value.trim();
+    if(!content){ toast('タスク内容を入力してください'); return; }
+    const now = new Date().toISOString();
+    tasks.push({
+      id:uid(),
+      content,
+      salon_name:document.getElementById('qt_salon').value.trim(),
+      assigned_staff:document.getElementById('qt_assigned_staff').value,
+      due_date:document.getElementById('qt_due_date').value,
+      status:'未完了',
+      created_at:now,
+      updated_at:now
+    });
+    saveTasks(tasks);
+    toast('タスクを追加しました');
+    closeTaskModal();
+    renderHome();
+  });
 
   /* ---------- List ---------- */
   let currentStatusFilter = 'all';
@@ -597,7 +899,7 @@
 
   function renderList(){
     const q = (document.getElementById('searchBox').value||'').trim();
-    let list = deals.slice();
+    let list = visibleDeals().slice();
     if(currentStatusFilter!=='all') list = list.filter(d=>d.status===currentStatusFilter);
     if(q) list = list.filter(d=>(d.salon_name||'').includes(q) || (d.proposal_content||'').includes(q));
     list.sort((a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999'));
@@ -607,10 +909,12 @@
   }
 
   /* ---------- Salon view ---------- */
-  document.getElementById('salonSearchBox').addEventListener('input', renderSalonView);
+  document.getElementById('salonSearchBox').addEventListener('input', ()=>{
+    currentGroupMode==='staff' ? renderStaffView() : renderSalonView();
+  });
   function renderSalonView(){
     const q = (document.getElementById('salonSearchBox').value||'').trim();
-    let list = deals.slice();
+    let list = visibleDeals().slice();
     if(q) list = list.filter(d=>(d.salon_name||'').includes(q));
     const groups = {};
     list.forEach(d=>{
@@ -634,21 +938,65 @@
     attachCardEvents(el);
   }
 
-  /* ---------- Form ---------- */
+  /* ---------- Staff view ---------- */
+  let currentGroupMode = 'salon';
+  document.getElementById('groupModeSeg').addEventListener('click', e=>{
+    if(e.target.tagName!=='BUTTON') return;
+    document.querySelectorAll('#groupModeSeg button').forEach(b=>b.classList.remove('active'));
+    e.target.classList.add('active');
+    currentGroupMode = e.target.dataset.val;
+    const searchBox = document.getElementById('salonSearchBox');
+    document.getElementById('listBySalon').style.display = currentGroupMode==='salon' ? '' : 'none';
+    document.getElementById('listByStaff').style.display = currentGroupMode==='staff' ? '' : 'none';
+    searchBox.placeholder = currentGroupMode==='salon' ? 'サロン名で検索' : '担当営業名で検索';
+    if(currentGroupMode==='staff') renderStaffView(); else renderSalonView();
+  });
+
+  function renderStaffView(){
+    const q = (document.getElementById('salonSearchBox').value||'').trim();
+    const names = staffList.slice();
+    if(deals.some(d=>!d.assigned_staff) || tasks.some(t=>!t.assigned_staff)) names.push('(未割当)');
+    const filteredNames = q ? names.filter(n=>n.includes(q)) : names;
+    const el = document.getElementById('listByStaff');
+    if(!filteredNames.length){
+      el.innerHTML = `<div class="empty-state">「⚙️設定」で担当営業を登録してください</div>`;
+      return;
+    }
+    el.innerHTML = filteredNames.map(name=>{
+      const isUnassigned = name==='(未割当)';
+      const staffDeals = deals.filter(d=> isUnassigned ? !d.assigned_staff : d.assigned_staff===name);
+      const staffTasks = tasks.filter(t=> isUnassigned ? !t.assigned_staff : t.assigned_staff===name);
+      const salonNames = Array.from(new Set(staffDeals.map(d=>d.salon_name).filter(Boolean))).sort();
+      const openTasks = staffTasks.filter(t=>t.status!=='完了').sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
+      const doneTasks = staffTasks.filter(t=>t.status==='完了');
+      return `<div class="staff-group">
+        <div class="staff-group-head"><span>🧑‍💼 ${escapeHTML(name)}</span><span>担当サロン${salonNames.length}件・未完了タスク${openTasks.length}件</span></div>
+        <div class="staff-subhead">担当サロン</div>
+        ${salonNames.length ? salonNames.map(n=>`<span class="staff-chip">${escapeHTML(n)}</span>`).join('') : '<div class="empty-state">担当サロンはまだありません</div>'}
+        <div class="staff-subhead">タスク</div>
+        ${openTasks.length || doneTasks.length ? (openTasks.map(taskCardHTML).join('') + doneTasks.map(taskCardHTML).join('')) : '<div class="empty-state">タスクはまだありません</div>'}
+        <div class="staff-subhead">案件</div>
+        ${staffDeals.length ? staffDeals.map(cardHTML).join('') : '<div class="empty-state">案件はまだありません</div>'}
+      </div>`;
+    }).join('');
+    attachCardEvents(el);
+    attachTaskCardEvents(el);
+  }
+
+  /* ---------- Form (案件のみ) ---------- */
   const statusSeg = document.getElementById('statusSeg');
   const prioSeg = document.getElementById('prioSeg');
-  statusSeg.addEventListener('click', e=>{
-    if(e.target.tagName==='BUTTON'){
-      statusSeg.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
-      e.target.classList.add('active');
-    }
-  });
-  prioSeg.addEventListener('click', e=>{
-    if(e.target.tagName==='BUTTON'){
-      prioSeg.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
-      e.target.classList.add('active');
-    }
-  });
+
+  function wireSeg(seg){
+    seg.addEventListener('click', e=>{
+      if(e.target.tagName==='BUTTON'){
+        seg.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+        e.target.classList.add('active');
+      }
+    });
+  }
+  [statusSeg, prioSeg].forEach(wireSeg);
+
   function segVal(seg){
     const b = seg.querySelector('button.active');
     return b ? b.dataset.val : null;
@@ -668,7 +1016,10 @@
 
   function resetForm(){
     editingId = null;
+    populateStaffSelects();
+    populateSalonDatalist();
     document.getElementById('f_salon').value='';
+    document.getElementById('f_assigned_staff').value = myProfile.myName || '';
     document.getElementById('f_contact_person').value='';
     document.getElementById('f_contact_info').value='';
     document.getElementById('f_proposal').value='';
@@ -686,7 +1037,10 @@
     const d = deals.find(x=>x.id===id);
     if(!d) return;
     editingId = id;
+    populateStaffSelects();
+    populateSalonDatalist();
     document.getElementById('f_salon').value = d.salon_name||'';
+    document.getElementById('f_assigned_staff').value = d.assigned_staff||'';
     document.getElementById('f_contact_person').value = d.contact_person||'';
     document.getElementById('f_contact_info').value = d.contact_info||'';
     document.getElementById('f_proposal').value = d.proposal_content||'';
@@ -700,7 +1054,7 @@
     showView('form');
   }
 
-  document.getElementById('saveBtn').addEventListener('click', ()=>{
+  function saveDealFromForm(){
     const salon = document.getElementById('f_salon').value.trim();
     const proposal = document.getElementById('f_proposal').value.trim();
     if(!salon){ toast('サロン名を入力してください'); return; }
@@ -711,6 +1065,7 @@
       const d = deals.find(x=>x.id===editingId);
       Object.assign(d, {
         salon_name:salon,
+        assigned_staff:document.getElementById('f_assigned_staff').value,
         contact_person:document.getElementById('f_contact_person').value.trim(),
         contact_info:document.getElementById('f_contact_info').value.trim(),
         proposal_content:proposal,
@@ -727,6 +1082,7 @@
       const newDeal = {
         id:uid(),
         salon_name:salon,
+        assigned_staff:document.getElementById('f_assigned_staff').value,
         contact_person:document.getElementById('f_contact_person').value.trim(),
         contact_info:document.getElementById('f_contact_info').value.trim(),
         proposal_content:proposal,
@@ -747,7 +1103,9 @@
     pushOne(savedDeal);
     resetForm();
     showView('home');
-  });
+  }
+
+  document.getElementById('saveBtn').addEventListener('click', saveDealFromForm);
   document.getElementById('cancelBtn').addEventListener('click', ()=>{
     resetForm();
     showView('home');
@@ -766,7 +1124,7 @@
   });
 
   /* ---------- Settings: CSV export/import ---------- */
-  const CSV_HEADERS = ['id','サロン名','担当者名','連絡先','提案内容','ステータス','優先度','訪問日','期限','リマインド日','メモ','登録日時','更新日時'];
+  const CSV_HEADERS = ['id','サロン名','担当営業','担当者名','連絡先','提案内容','ステータス','優先度','訪問日','期限','リマインド日','メモ','登録日時','更新日時'];
   function toCSVField(v){
     v = (v===undefined || v===null) ? '' : String(v);
     if(/[",\n]/.test(v)) v = '"' + v.replace(/"/g,'""') + '"';
@@ -776,7 +1134,7 @@
     const rows = [CSV_HEADERS.join(',')];
     list.forEach(d=>{
       rows.push([
-        d.id, d.salon_name, d.contact_person, d.contact_info, d.proposal_content,
+        d.id, d.salon_name, d.assigned_staff, d.contact_person, d.contact_info, d.proposal_content,
         d.status, d.priority, d.visit_date, d.deadline, d.reminder_date, d.notes,
         d.created_at, d.updated_at
       ].map(toCSVField).join(','));
@@ -806,7 +1164,7 @@
   }
 
   document.getElementById('exportBtn').addEventListener('click', ()=>{
-    const csv = dealsToCSV(deals);
+    const csv = dealsToCSV(visibleDeals());
     const blob = new Blob(["﻿"+csv], {type:'text/csv;charset=utf-8;'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -838,7 +1196,7 @@
           const id = idIdx>=0 ? r[idIdx] : '';
           const obj = {
             id: id || uid(),
-            salon_name:get('サロン名'), contact_person:get('担当者名'), contact_info:get('連絡先'),
+            salon_name:get('サロン名'), assigned_staff:get('担当営業'), contact_person:get('担当者名'), contact_info:get('連絡先'),
             proposal_content:get('提案内容'), status:get('ステータス')||'提案中', priority:get('優先度')||'中',
             visit_date:get('訪問日'), deadline:get('期限'), reminder_date:get('リマインド日'),
             notes:get('メモ'), created_at:get('登録日時')||new Date().toISOString(), updated_at:new Date().toISOString()
@@ -860,20 +1218,130 @@
   document.getElementById('clearAllBtn').addEventListener('click', ()=>{
     if(confirm('本当にすべてのデータを削除しますか？この操作は元に戻せません。')){
       deals = [];
+      tasks = [];
       saveData(deals);
+      saveTasks(tasks);
       toast('全データを削除しました');
       renderSettings();
     }
   });
 
   function renderSettings(){
-    const active = deals.filter(d=>d.status!=='成約' && d.status!=='見送り').length;
+    const myDeals = visibleDeals();
+    const active = myDeals.filter(d=>d.status!=='成約' && d.status!=='見送り').length;
     document.getElementById('statsText').textContent =
-      `全${deals.length}件（対応中 ${active}件 / 成約 ${deals.filter(d=>d.status==='成約').length}件 / 見送り ${deals.filter(d=>d.status==='見送り').length}件）`;
+      `案件 ${myProfile.isBoss ? '(全員)' : '(自分)'} 全${myDeals.length}件（対応中 ${active}件 / 成約 ${myDeals.filter(d=>d.status==='成約').length}件 / 見送り ${myDeals.filter(d=>d.status==='見送り').length}件） / タスク 全${tasks.length}件（未完了 ${tasks.filter(t=>t.status!=='完了').length}件）`;
     const cfg = getSyncConfig();
     document.getElementById('gasUrl').value = cfg.url || '';
     document.getElementById('gasToken').value = cfg.token || '';
+    renderStaffListArea();
+    populateStaffSelects();
+    document.getElementById('myNameSelect').value = myProfile.myName || '';
+    document.getElementById('isBossCheckbox').checked = !!myProfile.isBoss;
   }
+
+  document.getElementById('saveProfileBtn').addEventListener('click', ()=>{
+    myProfile = {
+      myName: document.getElementById('myNameSelect').value,
+      isBoss: document.getElementById('isBossCheckbox').checked
+    };
+    saveMyProfile(myProfile);
+    applyProfileUI();
+    toast('設定を保存しました');
+    renderCurrentView();
+  });
+
+  /* ---------- Staff management (settings) ---------- */
+  function renderStaffListArea(){
+    const el = document.getElementById('staffListArea');
+    if(!staffList.length){
+      el.innerHTML = `<div class="empty-state">まだ担当営業が登録されていません</div>`;
+      return;
+    }
+    el.innerHTML = staffList.map(name=>`
+      <div class="staff-list-item">
+        <span>${escapeHTML(name)}</span>
+        <button class="remove-staff-btn" data-name="${escapeHTML(name)}">削除</button>
+      </div>
+    `).join('');
+    el.querySelectorAll('.remove-staff-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const name = btn.dataset.name;
+        if(confirm(`「${name}」を担当営業リストから削除しますか？(既存の案件・タスクの担当営業表示はそのまま残ります)`)){
+          staffList = staffList.filter(n=>n!==name);
+          saveStaffList(staffList);
+          renderStaffListArea();
+          populateStaffSelects();
+        }
+      });
+    });
+  }
+  /* ---------- Demo data ---------- */
+  function demoOffset(n){
+    const base = new Date(todayStr()+'T00:00:00');
+    base.setDate(base.getDate()+n);
+    return base.getFullYear()+'-'+String(base.getMonth()+1).padStart(2,'0')+'-'+String(base.getDate()).padStart(2,'0');
+  }
+  function addDemoData(){
+    ['山田 太郎','佐藤 花子','鈴木 一郎'].forEach(n=>{ if(!staffList.includes(n)) staffList.push(n); });
+    saveStaffList(staffList);
+    populateStaffSelects();
+
+    const now = new Date().toISOString();
+    const demoDeals = [
+      {id:'demo_d1', salon_name:'グロリアヘア 表参道店', assigned_staff:'山田 太郎', contact_person:'店長 高橋様', contact_info:'03-1234-5601', proposal_content:'艶ケアトリートメント新商品のご紹介', status:'検討中', priority:'高', visit_date:demoOffset(-10), deadline:demoOffset(-2), reminder_date:demoOffset(-3), notes:'サンプル使用後の感触は好評。価格面で検討中とのこと。', created_at:now, updated_at:now},
+      {id:'demo_d2', salon_name:'Cocoon Hair 渋谷', assigned_staff:'山田 太郎', contact_person:'オーナー 中村様', contact_info:'cocoon.shibuya@example.com', proposal_content:'秋の毛髪ケアキャンペーンのご案内', status:'提案中', priority:'中', visit_date:demoOffset(-3), deadline:demoOffset(0), reminder_date:demoOffset(0), notes:'', created_at:now, updated_at:now},
+      {id:'demo_d3', salon_name:'SALON de LUXE 銀座', assigned_staff:'佐藤 花子', contact_person:'店長 伊藤様', contact_info:'03-9876-5432', proposal_content:'ヘッドスパ新商品の導入提案', status:'提案中', priority:'高', visit_date:demoOffset(-1), deadline:demoOffset(2), reminder_date:demoOffset(2), notes:'次回訪問時にデモ実施予定', created_at:now, updated_at:now},
+      {id:'demo_d4', salon_name:'Natural Hair 自由が丘', assigned_staff:'鈴木 一郎', contact_person:'店長 渡辺様', contact_info:'03-2222-3333', proposal_content:'縮毛矯正剤に関する悩み相談・改善提案', status:'検討中', priority:'中', visit_date:demoOffset(-14), deadline:demoOffset(10), reminder_date:demoOffset(7), notes:'', created_at:now, updated_at:now},
+      {id:'demo_d5', salon_name:'BEAUTY ROOM 池袋', assigned_staff:'山田 太郎', contact_person:'店長 加藤様', contact_info:'03-4444-5555', proposal_content:'カラー剤の新色ラインナップ紹介', status:'成約', priority:'低', visit_date:demoOffset(-20), deadline:demoOffset(-15), reminder_date:demoOffset(-16), notes:'即決で導入いただけた', created_at:now, updated_at:now},
+      {id:'demo_d6', salon_name:'Hair Studio Wish 中目黒', assigned_staff:'佐藤 花子', contact_person:'店長 佐々木様', contact_info:'03-6666-7777', proposal_content:'冬のトリートメントキャンペーン提案', status:'見送り', priority:'低', visit_date:demoOffset(-25), deadline:demoOffset(-20), reminder_date:demoOffset(-21), notes:'今期は予算都合により見送りとのこと', created_at:now, updated_at:now},
+      {id:'demo_d7', salon_name:'新規開拓リスト・A地区', assigned_staff:'', contact_person:'', contact_info:'', proposal_content:'新規飛び込み訪問予定', status:'提案中', priority:'中', visit_date:'', deadline:demoOffset(1), reminder_date:demoOffset(1), notes:'担当未割当。手が空いている人が対応してください', created_at:now, updated_at:now}
+    ];
+    const demoTasks = [
+      {id:'demo_t1', content:'グロリアヘア表参道店に見積書を郵送する', salon_name:'グロリアヘア 表参道店', assigned_staff:'山田 太郎', due_date:demoOffset(0), status:'未完了', created_at:now, updated_at:now},
+      {id:'demo_t2', content:'Cocoon Hair渋谷にサンプルを持って再訪問する', salon_name:'Cocoon Hair 渋谷', assigned_staff:'山田 太郎', due_date:demoOffset(1), status:'未完了', created_at:now, updated_at:now},
+      {id:'demo_t3', content:'SALON de LUXE銀座に電話でフォローする', salon_name:'SALON de LUXE 銀座', assigned_staff:'佐藤 花子', due_date:demoOffset(0), status:'未完了', created_at:now, updated_at:now},
+      {id:'demo_t4', content:'月次売上レポートを作成する', salon_name:'', assigned_staff:'鈴木 一郎', due_date:demoOffset(1), status:'未完了', created_at:now, updated_at:now},
+      {id:'demo_t5', content:'名刺を発注する', salon_name:'', assigned_staff:'山田 太郎', due_date:demoOffset(5), status:'未完了', created_at:now, updated_at:now},
+      {id:'demo_t6', content:'先週のサンプル送付対応', salon_name:'BEAUTY ROOM 池袋', assigned_staff:'山田 太郎', due_date:demoOffset(-3), status:'完了', created_at:now, updated_at:now}
+    ];
+
+    deals = deals.filter(d=>!String(d.id).startsWith('demo_'));
+    deals.push(...demoDeals);
+    saveData(deals);
+
+    tasks = tasks.filter(t=>!String(t.id).startsWith('demo_'));
+    tasks.push(...demoTasks);
+    saveTasks(tasks);
+
+    toast('デモデータを追加しました');
+    renderCurrentView();
+    renderSettings();
+  }
+  function removeDemoData(){
+    deals = deals.filter(d=>!String(d.id).startsWith('demo_'));
+    tasks = tasks.filter(t=>!String(t.id).startsWith('demo_'));
+    saveData(deals);
+    saveTasks(tasks);
+    toast('デモデータを削除しました');
+    renderCurrentView();
+    renderSettings();
+  }
+  document.getElementById('addDemoBtn').addEventListener('click', addDemoData);
+  document.getElementById('removeDemoBtn').addEventListener('click', removeDemoData);
+
+  document.getElementById('addStaffBtn').addEventListener('click', ()=>{
+    const input = document.getElementById('staffNameInput');
+    const name = input.value.trim();
+    if(!name){ toast('名前を入力してください'); return; }
+    if(staffList.includes(name)){ toast('すでに登録されています'); return; }
+    staffList.push(name);
+    saveStaffList(staffList);
+    input.value = '';
+    renderStaffListArea();
+    populateStaffSelects();
+    toast('追加しました');
+  });
 
   document.getElementById('saveSyncBtn').addEventListener('click', ()=>{
     const url = document.getElementById('gasUrl').value.trim();
@@ -885,8 +1353,16 @@
 
   /* ---------- init ---------- */
   document.getElementById('navAdd').addEventListener('click', ()=>{ resetForm(); });
+  applyProfileUI();
   resetForm();
   showView('home');
+  (function autoSeedDemoOnce(){
+    const SEED_FLAG = 'salonVisitManager_demoSeeded';
+    if(!localStorage.getItem(SEED_FLAG)){
+      addDemoData();
+      localStorage.setItem(SEED_FLAG, '1');
+    }
+  })();
   (function initialSync(){
     const cfg = getSyncConfig();
     if(cfg.url){
